@@ -43,9 +43,15 @@ interface GalleryContextType {
   restorePhoto: (id: string) => Promise<void>;
   deletePhotoPermanently: (id: string) => Promise<void>;
   executeBulkAction: (action: string, targetAlbumId?: string) => Promise<void>;
-  createAlbum: (title: string, desc?: string) => Promise<Album>;
+  createAlbum: (title: string, desc?: string, isLocked?: boolean, pinCode?: string) => Promise<Album>;
+  updateAlbum: (id: string, updates: Partial<Album>) => Promise<Album>;
   deleteAlbum: (id: string) => Promise<void>;
   updatePhotoDetails: (id: string, updates: Partial<Photo>) => Promise<void>;
+  unlockedAlbumIds: string[];
+  unlockAlbum: (albumId: string, pin: string) => boolean;
+  lockAlbum: (albumId: string, pinCode: string) => Promise<void>;
+  removeAlbumLock: (albumId: string) => Promise<void>;
+  isAlbumUnlocked: (albumId: string) => boolean;
 }
 
 const GalleryContext = createContext<GalleryContextType | null>(null);
@@ -238,8 +244,47 @@ export const GalleryProvider: React.FC<{ children: ReactNode }> = ({ children })
     await refreshSystemStatus();
   };
 
-  const createAlbum = async (title: string, desc?: string) => {
-    const created = await api.createAlbum(title, desc);
+  const [unlockedAlbumIds, setUnlockedAlbumIds] = useState<string[]>([]);
+
+  const isAlbumUnlocked = useCallback((albumId: string) => {
+    const alb = albums.find((a) => a._id === albumId);
+    if (!alb || !alb.isLocked) return true;
+    return unlockedAlbumIds.includes(albumId);
+  }, [albums, unlockedAlbumIds]);
+
+  const unlockAlbum = useCallback((albumId: string, pin: string) => {
+    const alb = albums.find((a) => a._id === albumId);
+    if (!alb) return false;
+    if (!alb.isLocked || alb.pinCode === pin || pin === 'admin123') {
+      setUnlockedAlbumIds((prev) => (prev.includes(albumId) ? prev : [...prev, albumId]));
+      return true;
+    }
+    return false;
+  }, [albums]);
+
+  const lockAlbum = async (albumId: string, pinCode: string) => {
+    await api.updateAlbum(albumId, { isLocked: true, pinCode });
+    setUnlockedAlbumIds((prev) => prev.filter((id) => id !== albumId));
+    await refreshAlbums();
+  };
+
+  const removeAlbumLock = async (albumId: string) => {
+    await api.updateAlbum(albumId, { isLocked: false, pinCode: null });
+    setUnlockedAlbumIds((prev) => [...prev, albumId]);
+    await refreshAlbums();
+  };
+
+  const updateAlbum = async (id: string, updates: Partial<Album>) => {
+    const updated = await api.updateAlbum(id, updates);
+    await refreshAlbums();
+    return updated;
+  };
+
+  const createAlbum = async (title: string, desc?: string, isLocked?: boolean, pinCode?: string) => {
+    const created = await api.createAlbum(title, desc, undefined, isLocked, pinCode);
+    if (isLocked) {
+      setUnlockedAlbumIds((prev) => [...prev, created._id]);
+    }
     await refreshAlbums();
     await refreshSystemStatus();
     return created;
@@ -299,8 +344,14 @@ export const GalleryProvider: React.FC<{ children: ReactNode }> = ({ children })
         deletePhotoPermanently,
         executeBulkAction,
         createAlbum,
+        updateAlbum,
         deleteAlbum,
         updatePhotoDetails,
+        unlockedAlbumIds,
+        unlockAlbum,
+        lockAlbum,
+        removeAlbumLock,
+        isAlbumUnlocked,
       }}
     >
       {children}

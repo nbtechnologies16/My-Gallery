@@ -35,6 +35,8 @@ export interface Album {
   updatedAt: string;
   photoCount?: number;
   coverPhotoUrl?: string;
+  isLocked?: boolean;
+  pinCode?: string | null;
 }
 
 export interface User {
@@ -43,6 +45,13 @@ export interface User {
   name: string;
   avatar?: string;
   createdAt: string;
+}
+
+export interface UploadResponse {
+  photos: Photo[];
+  driveUploadedCount: number;
+  totalUploadedCount: number;
+  driveError?: string | null;
 }
 
 export interface SystemCheckStatus {

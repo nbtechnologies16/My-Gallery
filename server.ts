@@ -257,6 +257,8 @@ async function startServer() {
       const tags = req.body.tags ? JSON.parse(req.body.tags) : [];
 
       const createdPhotos = [];
+      let driveSuccessCount = 0;
+      let driveErrorSummary = '';
 
       for (const file of files) {
         let driveFileId = '';
@@ -274,8 +276,12 @@ async function startServer() {
           if (driveResult) {
             driveFileId = driveResult.fileId;
             driveUrl = driveResult.webViewLink;
+            driveSuccessCount++;
+          } else {
+            driveErrorSummary = 'Google Drive client credentials not configured.';
           }
         } catch (driveErr: any) {
+          driveErrorSummary = driveErr.message || 'Google Drive upload error';
           console.warn(`[Upload] Drive upload failed for ${file.originalname}: ${driveErr.message}. Storing locally.`);
         }
 
@@ -299,7 +305,60 @@ async function startServer() {
         createdPhotos.push(savedPhoto);
       }
 
-      res.status(201).json(createdPhotos);
+      res.status(201).json({
+        photos: createdPhotos,
+        driveUploadedCount: driveSuccessCount,
+        totalUploadedCount: createdPhotos.length,
+        driveError: driveSuccessCount < createdPhotos.length ? (driveErrorSummary || 'Google Drive connection pending or invalid.') : null,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // BATCH SYNC LOCAL UN-SYNCED PHOTOS TO GOOGLE DRIVE
+  app.post('/api/photos/sync-drive', authMiddleware, async (req, res) => {
+    try {
+      const allPhotos = await PhotoModel.find({});
+      const unSynced = allPhotos.filter((p) => !p.driveFileId && p.localPath && fs.existsSync(p.localPath));
+
+      if (unSynced.length === 0) {
+        return res.json({ success: true, syncedCount: 0, message: 'All photos are already synced with Google Drive.' });
+      }
+
+      let syncedCount = 0;
+      let lastError = '';
+
+      for (const photo of unSynced) {
+        try {
+          const result = await uploadToDrive({
+            filePath: photo.localPath,
+            filename: `${photo.title}.${photo.mimeType.split('/')[1] || 'jpg'}`,
+            mimeType: photo.mimeType || 'image/jpeg',
+          });
+
+          if (result) {
+            await PhotoModel.updateById(photo._id, {
+              driveFileId: result.fileId,
+              driveUrl: result.webViewLink,
+            });
+            syncedCount++;
+          }
+        } catch (err: any) {
+          lastError = err.message || 'Drive sync error';
+          console.error(`[Sync] Failed to sync photo ${photo._id} to Drive:`, err.message);
+        }
+      }
+
+      res.json({
+        success: syncedCount > 0,
+        syncedCount,
+        totalAttempted: unSynced.length,
+        message: syncedCount > 0
+          ? `Successfully synced ${syncedCount} of ${unSynced.length} photos to Google Drive.`
+          : `Failed to sync photos: ${lastError || 'Google Drive client not configured.'}`,
+        error: syncedCount < unSynced.length ? lastError : null,
+      });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -488,9 +547,9 @@ async function startServer() {
 
   app.post('/api/albums', authMiddleware, async (req, res) => {
     try {
-      const { title, description, parentId } = req.body;
+      const { title, description, parentId, isLocked, pinCode } = req.body;
       if (!title) return res.status(400).json({ error: 'Album title required' });
-      const album = await AlbumModel.create({ title, description, parentId });
+      const album = await AlbumModel.create({ title, description, parentId, isLocked, pinCode });
       res.status(201).json(album);
     } catch (err: any) {
       res.status(500).json({ error: err.message });

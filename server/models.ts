@@ -42,13 +42,15 @@ const AlbumSchema = new Schema({
   description: String,
   coverPhotoId: { type: String, default: null },
   parentId: { type: String, default: null },
+  isLocked: { type: Boolean, default: false },
+  pinCode: { type: String, default: null },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
 });
 
-const MongoUser = mongoose.models.User || mongoose.model('User', UserSchema);
-const MongoPhoto = mongoose.models.Photo || mongoose.model('Photo', PhotoSchema);
-const MongoAlbum = mongoose.models.Album || mongoose.model('Album', AlbumSchema);
+const MongoUser = (mongoose.models.User || mongoose.model('User', UserSchema)) as any;
+const MongoPhoto = (mongoose.models.Photo || mongoose.model('Photo', PhotoSchema)) as any;
+const MongoAlbum = (mongoose.models.Album || mongoose.model('Album', AlbumSchema)) as any;
 
 // Hybrid Data Layer Functions
 export const UserModel = {
@@ -250,7 +252,7 @@ export const AlbumModel = {
     return db.albums.find((a: any) => a._id === id) || null;
   },
 
-  async create(albumData: { title: string; description?: string; coverPhotoId?: string; parentId?: string }) {
+  async create(albumData: { title: string; description?: string; coverPhotoId?: string; parentId?: string; isLocked?: boolean; pinCode?: string }) {
     const status = getDbStatus();
     if (status.isRealMongo) {
       const a = new MongoAlbum(albumData);
@@ -264,6 +266,8 @@ export const AlbumModel = {
       description: albumData.description || '',
       coverPhotoId: albumData.coverPhotoId || null,
       parentId: albumData.parentId || null,
+      isLocked: !!albumData.isLocked,
+      pinCode: albumData.pinCode || null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

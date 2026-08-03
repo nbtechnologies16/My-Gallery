@@ -1,4 +1,4 @@
-import { Photo, Album, User, SystemCheckStatus, FilterOptions } from '../types';
+import { Photo, Album, User, SystemCheckStatus, FilterOptions, UploadResponse } from '../types';
 
 const TOKEN_KEY = 'pg_auth_token';
 
@@ -117,8 +117,8 @@ export const api = {
     files: File[],
     albumId?: string | null,
     tags: string[] = [],
-    onProgress?: (percent: number) => void
-  ): Promise<Photo[]> {
+    onProgress?: (percent: number, stage?: 'uploading' | 'processing' | 'completed') => void
+  ): Promise<UploadResponse> {
     const formData = new FormData();
     files.forEach((file) => formData.append('photos', file));
     if (albumId) formData.append('albumId', albumId);
@@ -135,15 +135,29 @@ export const api = {
 
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable && onProgress) {
-          const percent = Math.round((event.loaded / event.total) * 100);
-          onProgress(percent);
+          if (event.loaded < event.total) {
+            const percent = Math.min(88, Math.round((event.loaded / event.total) * 88));
+            onProgress(percent, 'uploading');
+          } else {
+            onProgress(92, 'processing');
+          }
         }
       };
 
       xhr.onload = () => {
+        if (onProgress) onProgress(100, 'completed');
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
-            resolve(JSON.parse(xhr.responseText));
+            const parsed = JSON.parse(xhr.responseText);
+            if (Array.isArray(parsed)) {
+              resolve({
+                photos: parsed,
+                driveUploadedCount: parsed.filter((p: any) => p.driveFileId).length,
+                totalUploadedCount: parsed.length,
+              });
+            } else {
+              resolve(parsed);
+            }
           } catch {
             reject(new Error('Invalid upload response'));
           }
@@ -160,6 +174,16 @@ export const api = {
       xhr.onerror = () => reject(new Error('Network error during upload'));
       xhr.send(formData);
     });
+  },
+
+  async syncLocalPhotosToDrive(): Promise<{
+    success: boolean;
+    syncedCount: number;
+    totalAttempted: number;
+    message: string;
+    error?: string | null;
+  }> {
+    return request('/api/photos/sync-drive', { method: 'POST' });
   },
 
   async updatePhoto(id: string, updates: Partial<Photo>): Promise<Photo> {
@@ -201,10 +225,10 @@ export const api = {
     return request<Album[]>('/api/albums');
   },
 
-  async createAlbum(title: string, description?: string, parentId?: string): Promise<Album> {
+  async createAlbum(title: string, description?: string, parentId?: string, isLocked?: boolean, pinCode?: string): Promise<Album> {
     return request<Album>('/api/albums', {
       method: 'POST',
-      body: JSON.stringify({ title, description, parentId }),
+      body: JSON.stringify({ title, description, parentId, isLocked, pinCode }),
     });
   },
 
