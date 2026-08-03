@@ -35,7 +35,7 @@ export async function ensureDefaultAdminUser() {
   const count = await UserModel.count();
   if (count === 0) {
     const defaultEmail = 'admin@privategallery.com';
-    const defaultPassword = 'admin123';
+    const defaultPassword = 'Nishu16';
     const passwordHash = await bcrypt.hash(defaultPassword, 10);
     await UserModel.create({
       email: defaultEmail,

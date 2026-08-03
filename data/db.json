@@ -3,7 +3,7 @@
     {
       "_id": "a1345231-be55-4d65-9f84-ef7bcf104e4d",
       "email": "admin@privategallery.com",
-      "passwordHash": "$2b$10$pVPSr3nstKnSYfiZvrM1A.cqedRopJGshpCPXHhWT9PuYrO0Gl3Bu",
+      "passwordHash": "$2b$10$s9qIuvJs1ag8tyGtjFESaeV0odiU7CMeLok3.kCWpXjrag8.fKGXS",
       "name": "Gallery Owner",
       "createdAt": "2026-07-29T10:52:24.532Z"
     }
