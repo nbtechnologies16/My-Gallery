@@ -83,14 +83,14 @@ export const GalleryGrid: React.FC = () => {
   const getColClass = () => {
     switch (gridCols) {
       case 2:
-        return 'grid-cols-1 sm:grid-cols-2';
+        return 'grid-cols-2 sm:grid-cols-2';
       case 3:
-        return 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3';
+        return 'grid-cols-2 sm:grid-cols-2 md:grid-cols-3';
       case 5:
-        return 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5';
+        return 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5';
       case 4:
       default:
-        return 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4';
+        return 'grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4';
     }
   };
 

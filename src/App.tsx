@@ -9,6 +9,7 @@ import { SettingsView } from './components/SettingsView';
 import { PhotoViewer } from './components/PhotoViewer';
 import { UploadModal } from './components/UploadModal';
 import { LoginView } from './components/LoginView';
+import { MobileBottomNav } from './components/MobileBottomNav';
 
 const MainAppContent: React.FC = () => {
   const { isAuthenticated, currentView, selectedPhoto } = useGallery();
@@ -44,10 +45,13 @@ const MainAppContent: React.FC = () => {
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto pb-24 md:pb-8">
           {renderCurrentView()}
         </main>
       </div>
+
+      {/* Mobile Floating Bottom Navigation Bar */}
+      <MobileBottomNav />
 
       {/* Global Lightbox Photo Viewer */}
       {selectedPhoto && <PhotoViewer />}

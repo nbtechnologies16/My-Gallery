@@ -10,6 +10,7 @@ import {
   Search,
   Settings,
   LogOut,
+  Lock,
   HardDrive,
   Sparkles,
   X,
@@ -90,12 +91,12 @@ export const Sidebar: React.FC = () => {
                 }}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   isActive
-                    ? 'bg-white/15 text-white shadow-inner border border-white/10 font-semibold'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                    ? 'bg-gradient-to-r from-[#4F8CFF]/20 to-[#8B5CF6]/15 text-white font-semibold border border-[#4F8CFF]/30 shadow-md shadow-[#4F8CFF]/10 hover:border-[#4F8CFF]/60 hover:bg-gradient-to-r hover:from-[#4F8CFF]/30 hover:to-[#8B5CF6]/25'
+                    : 'text-white/60 hover:text-white hover:bg-white/10 hover:border-white/10 border border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <span className={isActive ? 'text-[#4F8CFF]' : 'text-white/50'}>{item.icon}</span>
+                  <span className={isActive ? 'text-[#60A5FA]' : 'text-white/50'}>{item.icon}</span>
                   <span>{item.label}</span>
                 </div>
                 {item.badge !== undefined && item.badge > 0 && (
@@ -132,23 +133,24 @@ export const Sidebar: React.FC = () => {
           <span className={`w-2 h-2 rounded-full ${driveConnected ? 'bg-[#22C55E] animate-pulse' : 'bg-[#EF4444]'}`} />
         </button>
 
-        {/* User Card */}
-        <div className="flex items-center justify-between px-2 py-1">
+        {/* User Card & Lock Site Action */}
+        <div className="flex items-center justify-between px-2.5 py-2 rounded-xl bg-white/5 border border-white/10">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-xs font-bold text-white border border-white/15">
-              {user?.email?.[0].toUpperCase() || 'U'}
+            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#4F8CFF] to-[#8B5CF6] flex items-center justify-center text-xs font-bold text-white shadow-md">
+              {user?.email?.[0].toUpperCase() || 'A'}
             </div>
-            <div className="max-w-[110px] overflow-hidden">
-              <p className="text-xs font-medium text-white truncate">{user?.name || 'Owner'}</p>
-              <p className="text-[10px] text-white/50 truncate">{user?.email || 'admin@gallery'}</p>
+            <div className="max-w-[100px] overflow-hidden">
+              <p className="text-xs font-semibold text-white truncate">{user?.name || 'Owner'}</p>
+              <p className="text-[10px] text-white/50 truncate">Website Protected</p>
             </div>
           </div>
           <button
             onClick={logout}
-            title="Sign out"
-            className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors"
+            title="Lock Website (વેબસાઈટ લોક કરો)"
+            className="px-2 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-[11px] font-semibold flex items-center gap-1 transition-all"
           >
-            <LogOut size={16} />
+            <Lock size={13} />
+            <span>Lock</span>
           </button>
         </div>
       </div>
