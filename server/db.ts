@@ -16,8 +16,13 @@ export interface LocalDbSchema {
 
 let isMongoConnected = false;
 let mongoMode: 'mongodb' | 'local_fallback' = 'local_fallback';
+let localDbCache: LocalDbSchema | null = null;
 
 export function getLocalDb(): LocalDbSchema {
+  if (localDbCache) {
+    return localDbCache;
+  }
+
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -31,24 +36,50 @@ export function getLocalDb(): LocalDbSchema {
       albums: [],
       settings: {},
     };
-    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), 'utf-8');
+    try {
+      fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), 'utf-8');
+    } catch (e) {
+      console.error('[DB] Failed to write initial DB_FILE:', e);
+    }
+    localDbCache = initial;
     return initial;
   }
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf-8');
-    return JSON.parse(raw);
-  } catch {
-    const initial: LocalDbSchema = { users: [], photos: [], albums: [], settings: {} };
-    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), 'utf-8');
-    return initial;
+    const parsed = JSON.parse(raw);
+    localDbCache = {
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      photos: Array.isArray(parsed.photos) ? parsed.photos : [],
+      albums: Array.isArray(parsed.albums) ? parsed.albums : [],
+      settings: parsed.settings || {},
+    };
+    return localDbCache;
+  } catch (err: any) {
+    console.warn('[DB] Could not parse DB_FILE, attempting backup recovery or fallback:', err?.message);
+    if (localDbCache) return localDbCache;
+    const fallback: LocalDbSchema = { users: [], photos: [], albums: [], settings: {} };
+    localDbCache = fallback;
+    return fallback;
   }
 }
 
 export function saveLocalDb(data: LocalDbSchema) {
+  localDbCache = data;
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
-  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  const tempFile = path.join(DATA_DIR, `db.json.tmp.${Date.now()}`);
+  try {
+    fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf-8');
+    fs.renameSync(tempFile, DB_FILE);
+  } catch (err) {
+    // Fallback sync write directly if rename fails
+    try {
+      fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+    } catch (writeErr) {
+      console.error('[DB] Failed to save DB to disk:', writeErr);
+    }
+  }
 }
 
 export async function connectDb() {

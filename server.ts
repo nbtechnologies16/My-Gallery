@@ -245,76 +245,106 @@ async function startServer() {
     }
   });
 
-  // UPLOAD ENDPOINT (MULTIPLE FILES ALLOWED)
-  app.post('/api/photos/upload', authMiddleware, upload.array('photos', 20), async (req, res) => {
-    try {
-      const files = req.files as Express.Multer.File[];
-      if (!files || files.length === 0) {
-        return res.status(400).json({ error: 'No files uploaded' });
-      }
-
-      const albumId = req.body.albumId || null;
-      const tags = req.body.tags ? JSON.parse(req.body.tags) : [];
-
-      const createdPhotos = [];
-      let driveSuccessCount = 0;
-      let driveErrorSummary = '';
-
-      for (const file of files) {
-        let driveFileId = '';
-        let driveUrl = '';
-        let localPath = file.path;
-
-        // Attempt Google Drive upload if configured
-        try {
-          const driveResult = await uploadToDrive({
-            filePath: file.path,
-            filename: file.originalname,
-            mimeType: file.mimetype,
-          });
-
-          if (driveResult) {
-            driveFileId = driveResult.fileId;
-            driveUrl = driveResult.webViewLink;
-            driveSuccessCount++;
-          } else {
-            driveErrorSummary = 'Google Drive client credentials not configured.';
-          }
-        } catch (driveErr: any) {
-          driveErrorSummary = driveErr.message || 'Google Drive upload error';
-          console.warn(`[Upload] Drive upload failed for ${file.originalname}: ${driveErr.message}. Storing locally.`);
+  // UPLOAD ENDPOINT (MULTIPLE FILES ALLOWED UP TO 500 AT ONCE)
+  app.post(
+    '/api/photos/upload',
+    authMiddleware,
+    (req, res, next) => {
+      upload.array('photos', 500)(req, res, (err) => {
+        if (err instanceof multer.MulterError) {
+          return res.status(400).json({ error: `Upload limit exceeded: ${err.message}` });
+        } else if (err) {
+          return res.status(400).json({ error: err.message || 'File upload error' });
+        }
+        next();
+      });
+    },
+    async (req, res) => {
+      try {
+        const files = req.files as Express.Multer.File[];
+        if (!files || files.length === 0) {
+          return res.status(400).json({ error: 'No files uploaded' });
         }
 
-        const photoData = {
-          title: path.parse(file.originalname).name,
-          description: '',
-          driveFileId,
-          driveUrl,
-          localPath,
-          albumId,
-          tags,
-          size: file.size,
-          mimeType: file.mimetype,
-          createdAt: new Date().toISOString(),
-          isFavorite: false,
-          isHidden: false,
-          isDeleted: false,
-        };
+        const albumId = req.body.albumId || null;
+        let tags: string[] = [];
+        if (req.body.tags) {
+          if (Array.isArray(req.body.tags)) {
+            tags = req.body.tags;
+          } else if (typeof req.body.tags === 'string') {
+            try {
+              tags = JSON.parse(req.body.tags);
+            } catch {
+              tags = [req.body.tags];
+            }
+          }
+        }
 
-        const savedPhoto = await PhotoModel.create(photoData);
-        createdPhotos.push(savedPhoto);
+        const createdPhotos = [];
+        let driveSuccessCount = 0;
+        let driveErrorSummary = '';
+
+        for (const file of files) {
+          let driveFileId = '';
+          let driveUrl = '';
+          let localPath = file.path;
+
+          // Attempt Google Drive upload if configured
+          try {
+            const driveResult = await uploadToDrive({
+              filePath: file.path,
+              filename: file.originalname,
+              mimeType: file.mimetype,
+            });
+
+            if (driveResult) {
+              driveFileId = driveResult.fileId;
+              driveUrl = driveResult.webViewLink;
+              driveSuccessCount++;
+            } else {
+              driveErrorSummary = 'Google Drive client credentials not configured.';
+            }
+          } catch (driveErr: any) {
+            driveErrorSummary = driveErr.message || 'Google Drive upload error';
+            console.warn(`[Upload] Drive upload failed for ${file.originalname}: ${driveErr.message}. Storing locally.`);
+          }
+
+          const photoData = {
+            title: path.parse(file.originalname).name,
+            description: '',
+            driveFileId,
+            driveUrl,
+            localPath,
+            albumId,
+            tags,
+            size: file.size,
+            mimeType: file.mimetype,
+            createdAt: new Date().toISOString(),
+            isFavorite: false,
+            isHidden: false,
+            isDeleted: false,
+          };
+
+          try {
+            const savedPhoto = await PhotoModel.create(photoData);
+            createdPhotos.push(savedPhoto);
+          } catch (createErr: any) {
+            console.error(`[Upload] Error saving photo ${file.originalname}:`, createErr.message);
+          }
+        }
+
+        res.status(201).json({
+          photos: createdPhotos,
+          driveUploadedCount: driveSuccessCount,
+          totalUploadedCount: createdPhotos.length,
+          driveError: driveSuccessCount < createdPhotos.length ? (driveErrorSummary || 'Google Drive connection pending or invalid.') : null,
+        });
+      } catch (err: any) {
+        console.error('[Upload Fatal Error]:', err);
+        res.status(500).json({ error: err.message || 'Server error during upload' });
       }
-
-      res.status(201).json({
-        photos: createdPhotos,
-        driveUploadedCount: driveSuccessCount,
-        totalUploadedCount: createdPhotos.length,
-        driveError: driveSuccessCount < createdPhotos.length ? (driveErrorSummary || 'Google Drive connection pending or invalid.') : null,
-      });
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
     }
-  });
+  );
 
   // BATCH SYNC LOCAL UN-SYNCED PHOTOS TO GOOGLE DRIVE
   app.post('/api/photos/sync-drive', authMiddleware, async (req, res) => {
