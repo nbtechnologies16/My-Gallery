@@ -1,0 +1,6 @@
+{
+  "name": "Private Gallery",
+  "description": "A luxury Apple-inspired personal photo gallery powered by Google Drive storage and MongoDB metadata.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
